@@ -1,0 +1,679 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Last Pulse — Arayüz paketi</title>
+<link rel="stylesheet" href="lp-ui.css">
+<style>
+  /* ---- Sadece bu tanıtım sayfası için (oyuna taşınmaz) ---- */
+  html, body { margin: 0; height: 100%; background: #2b302c; font-family: Rubik, 'Segoe UI', system-ui, sans-serif; }
+  .demo-bar { position: fixed; left: 0; right: 0; top: 0; z-index: 10; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 16px; background: #f3ece0; border-bottom: 4px solid #1e241f; }
+  .demo-bar h1 { margin: 0 12px 0 0; font-size: 15px; font-weight: 900; letter-spacing: .1em; color: #1e241f; }
+  .demo-bar button { min-height: 36px; padding: 0 12px; border: 3px solid #1e241f; border-radius: 6px; background: #fff8ec; color: #1e241f; font: 900 12px Rubik, sans-serif; letter-spacing: .06em; cursor: pointer; }
+  .demo-bar button.is-on { background: #1e241f; color: #f3ece0; }
+  .demo-bar .demo-play { margin-left: auto; background: #e08d22; }
+  .demo-main { position: absolute; left: 0; right: 0; top: 64px; bottom: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+  .demo-stage { position: relative; width: 1280px; height: 800px; flex: none; transform-origin: center; }
+  .demo-scene { position: absolute; inset: 0; background-color: #c9ccc4; background-image: linear-gradient(45deg, #bfc2b9 25%, transparent 25%), linear-gradient(-45deg, #bfc2b9 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #bfc2b9 75%), linear-gradient(-45deg, transparent 75%, #bfc2b9 75%); background-size: 40px 40px; background-position: 0 0, 0 20px, 20px -20px, -20px 0; }
+  .demo-scene span { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font: 900 14px Rubik, sans-serif; letter-spacing: .16em; color: #8a8e85; }
+  .demo .lp-root { position: absolute; }
+  .demo-catalog { position: absolute; inset: 0; display: none; overflow: auto; background: #f3ece0; padding: 40px 56px; box-sizing: border-box; }
+  .demo-catalog.is-on { display: block; }
+  .demo-catalog h2 { margin: 30px 0 22px; font-size: 14px; font-weight: 900; letter-spacing: .18em; color: #be7012; }
+  .demo-catalog h2:first-child { margin-top: 0; }
+  .demo-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 44px; padding-top: 12px; }
+  .demo-cap { margin-top: 14px; font: 700 12px/1.5 Rubik, sans-serif; color: #434d44; text-align: center; }
+  .demo-cap b { color: #1e241f; font-weight: 900; }
+  .demo-col { display: flex; flex-direction: column; align-items: center; }
+</style>
+</head>
+<body class="demo">
+
+<header class="demo-bar">
+  <h1>LAST PULSE · ARAYÜZ PAKETİ</h1>
+  <button data-show="start-overlay" class="is-on">Ana menü</button>
+  <button data-show="lp-loading">Yükleme</button>
+  <button data-show="hud">Oyun içi HUD</button>
+  <button data-show="pause-overlay">Duraklatma</button>
+  <button data-show="end-overlay">Nabız durdu</button>
+  <button data-show="catalog">Buton seti</button>
+  <button class="demo-play" id="demo-bite">Isırık geçişini oynat</button>
+</header>
+
+<main class="demo-main">
+<div class="demo-stage" id="demo-stage">
+<div class="demo-scene"><span>OYUN SAHNESİ BURAYA GELİR</span></div>
+
+<!-- =====================================================================
+     ARAYÜZ KÖKÜ — oyuna taşınacak kısım bu <div class="lp-root"> bloğudur
+     ===================================================================== -->
+<div class="lp-root" id="lp-root">
+
+<!-- SVG parçaları: kaya buton, kare taş, taş tablet, zombi kafaları, çene, ölüm tableti -->
+<svg class="lp-sprites" aria-hidden="true" focusable="false">
+<defs>
+<g id="lp-rock">
+  <polygon points="6,14 374,11 380,64 4,68" style="fill:#1e241f"/>
+  <polygon points="4,8 372,6 378,56 6,61" style="fill:var(--r2)"/>
+  <polygon points="4,8 120,7 90,61 6,61" style="fill:var(--r1)"/>
+  <polygon points="250,6 372,6 300,58 210,59" style="fill:var(--r3)"/>
+  <polygon points="372,6 378,56 300,58" style="fill:var(--r4)"/>
+  <polygon points="6,52 378,49 378,56 6,61" style="fill:var(--r4)" opacity=".7"/>
+  <polygon points="4,8 372,6 378,56 6,61" fill="none" stroke="#1e241f" stroke-width="3.5" stroke-linejoin="round"/>
+  <polygon points="0,12 0,4 22,2 30,-6 38,2 140,0 150,-5 158,0 262,-1 272,-7 280,-1 378,-2 380,8 376,12" fill="#7dc43c" stroke="#1e241f" stroke-width="3" stroke-linejoin="round"/>
+  <polygon points="5,8 140,4 262,3 372,2 372,6 5,10" fill="#8fd14a"/>
+</g>
+<g id="lp-sq">
+  <polygon points="5,12 59,10 62,64 3,66" style="fill:#1e241f"/>
+  <polygon points="4,8 60,6 61,58 5,60" style="fill:var(--r2)"/>
+  <polygon points="4,8 30,7 18,60 5,60" style="fill:var(--r1)"/>
+  <polygon points="40,7 60,6 61,58 46,59" style="fill:var(--r3)"/>
+  <polygon points="5,52 61,50 61,58 5,60" style="fill:var(--r4)" opacity=".7"/>
+  <polygon points="4,8 60,6 61,58 5,60" fill="none" stroke="#1e241f" stroke-width="3" stroke-linejoin="round"/>
+  <polygon points="1,12 1,5 12,3 16,-2 20,3 44,2 48,-3 52,2 63,3 63,10 60,12" fill="#7dc43c" stroke="#1e241f" stroke-width="2.5" stroke-linejoin="round"/>
+</g>
+<g id="lp-tab">
+  <polygon points="8,16 298,12 302,166 6,170" style="fill:#1e241f"/>
+  <polygon points="6,10 296,6 300,158 8,162" style="fill:var(--r2)"/>
+  <polygon points="6,10 110,8 70,162 8,162" style="fill:var(--r1)"/>
+  <polygon points="210,7 296,6 300,158 240,160" style="fill:var(--r3)"/>
+  <polygon points="8,150 300,146 300,158 8,162" style="fill:var(--r4)" opacity=".7"/>
+  <polygon points="6,10 296,6 300,158 8,162" fill="none" stroke="#1e241f" stroke-width="4" stroke-linejoin="round"/>
+  <polygon points="2,14 2,6 30,4 38,-3 46,4 150,2 158,-4 166,2 302,2 304,10 300,14" fill="#7dc43c" stroke="#1e241f" stroke-width="3" stroke-linejoin="round"/>
+</g>
+<g id="lp-zh">
+  <polygon points="10,26 14,10 30,4 46,10 50,26 46,46 30,54 14,46" fill="#6cc04a" stroke="#1e241f" stroke-width="3" stroke-linejoin="round"/>
+  <polygon points="30,4 46,10 50,26 46,46 30,54 30,30" fill="#58a83b"/><polygon points="10,26 30,30 14,46" fill="#7fd35a"/>
+  <polygon points="9,24 13,8 30,1 47,8 51,24 44,18 36,22 30,16 22,22 15,18" fill="#1d2228" stroke="#1e241f" stroke-width="2.5" stroke-linejoin="round"/>
+  <rect x="16" y="27" width="9" height="9" fill="#fff8ec"/><rect x="35" y="27" width="9" height="9" fill="#fff8ec"/>
+  <rect x="20" y="30" width="4" height="4" fill="#1d2228"/><rect x="37" y="31" width="4" height="4" fill="#1d2228"/>
+  <polygon points="22,43 38,43 36,47 24,47" fill="#2d4a1f"/><rect x="27" y="43" width="4" height="3" fill="#fff8ec"/>
+</g>
+<g id="lp-zh2">
+  <polygon points="10,26 14,10 30,4 46,10 50,26 46,46 30,54 14,46" fill="#8fd06a" stroke="#1e241f" stroke-width="3" stroke-linejoin="round"/>
+  <polygon points="30,4 46,10 50,26 46,46 30,54 30,30" fill="#76b955"/>
+  <polygon points="8,22 12,6 30,0 48,6 52,22 30,18" fill="#2f8fc8" stroke="#1e241f" stroke-width="2.5" stroke-linejoin="round"/><polygon points="30,0 48,6 52,22 30,18" fill="#2577ab"/>
+  <rect x="16" y="28" width="9" height="9" fill="#fff8ec"/><rect x="20" y="31" width="4" height="4" fill="#1d2228"/>
+  <path d="M35,29 l8,7 M43,29 l-8,7" stroke="#1d2228" stroke-width="2.5"/>
+  <path d="M22,44 Q30,48 38,43" fill="none" stroke="#2d4a1f" stroke-width="3" stroke-linecap="round"/>
+</g>
+<g id="lp-hands" stroke="#1e241f" stroke-width="2.5" stroke-linejoin="round">
+  <polygon points="0,16 0,6 4,1 8,6 10,1 14,6 16,1 20,6 22,16" fill="#6cc04a"/>
+  <polygon points="40,16 40,6 44,1 46,6 48,1 52,6 54,1 58,6 62,16" fill="#6cc04a"/>
+</g>
+<g id="lp-jaw">
+  <path d="M-60,-80 H1340 V446 Q640,326 -60,446 Z" fill="#6cc04a"/>
+  <polygon points="-60,-80 320,-80 100,360" fill="#7fd35a"/>
+  <polygon points="320,-80 720,-80 480,330" fill="#5fb440"/>
+  <polygon points="720,-80 1120,-80 900,330" fill="#7fd35a"/>
+  <polygon points="1120,-80 1340,-80 1340,400 1200,380" fill="#5fb440"/>
+  <polygon points="100,360 480,330 320,-80" fill="#66ba45"/>
+  <path d="M-60,446 Q640,326 1340,446" fill="none" stroke="#4f8f2a" stroke-width="28"/>
+  <g fill="#fff8ec" stroke="#1e241f" stroke-width="4.5" stroke-linejoin="round">
+    <polygon points="17,454 103,454 96,490 24,490"/><polygon points="105,441 191,441 183,486 113,486"/>
+    <polygon points="197,431 275,431 268,484 204,484"/><polygon points="288,423 352,423 330,520 310,520"/>
+    <polygon points="361,417 439,417 431,480 369,480"/><polygon points="439,412 517,412 509,484 447,484"/>
+    <polygon points="517,410 595,410 587,488 525,488"/><polygon points="601,409 679,409 671,488 609,488"/>
+    <polygon points="683,410 761,410 753,488 691,488"/><polygon points="765,413 843,413 835,484 773,484"/>
+    <polygon points="843,417 921,417 913,480 851,480"/><polygon points="930,423 994,423 972,520 952,520"/>
+    <polygon points="1007,431 1085,431 1078,484 1014,484"/><polygon points="1089,441 1175,441 1167,486 1097,486"/>
+    <polygon points="1177,454 1263,454 1256,490 1184,490"/>
+  </g>
+  <path d="M-60,446 Q640,326 1340,446 L1340,476 Q640,356 -60,476 Z" fill="#e57f8a" stroke="#1e241f" stroke-width="4.5" stroke-linejoin="round"/>
+  <path d="M-60,446 Q640,326 1340,446" fill="none" stroke="#1e241f" stroke-width="6"/>
+</g>
+<g id="lp-death-arm">
+  <polygon points="-90,830 40,830 250,500 170,440" fill="#6cc04a" stroke="#1e241f" stroke-width="5" stroke-linejoin="round"/>
+  <polygon points="-25,830 40,830 250,500 210,470" fill="#58a83b"/>
+  <polygon points="-90,830 40,830 92,720 -38,690" fill="#2f8fc8" stroke="#1e241f" stroke-width="5" stroke-linejoin="round"/>
+  <polygon points="-26,830 40,830 92,720 30,706" fill="#2577ab"/>
+  <polygon points="150,350 236,340 262,470 176,486" fill="#6cc04a" stroke="#1e241f" stroke-width="5" stroke-linejoin="round"/>
+</g>
+<g id="lp-death-fingers" stroke="#1e241f" stroke-width="4.5" stroke-linejoin="round">
+  <polygon points="196,330 268,326 272,354 198,358" fill="#6cc04a"/>
+  <polygon points="200,364 280,360 284,388 202,392" fill="#6cc04a"/>
+  <polygon points="200,398 276,396 280,424 202,428" fill="#6cc04a"/>
+  <polygon points="196,432 262,432 264,458 198,460" fill="#6cc04a"/>
+  <polygon points="232,328 268,326 272,354 234,356" fill="#58a83b" stroke="none"/>
+  <polygon points="244,362 280,360 284,388 246,390" fill="#58a83b" stroke="none"/>
+  <polygon points="240,397 276,396 280,424 242,426" fill="#58a83b" stroke="none"/>
+  <polygon points="226,432 262,432 264,458 228,459" fill="#58a83b" stroke="none"/>
+  <path d="M232,330 V354 M244,364 V388 M240,400 V424 M226,434 V458" fill="none" stroke-width="3"/>
+</g>
+<g id="lp-death-tab">
+  <polygon points="232,140 1060,130 1084,670 210,690" fill="#1e241f"/>
+  <polygon points="222,128 1052,118 1074,654 210,672" style="fill:var(--r2)"/>
+  <polygon points="222,128 520,124 420,672 210,672" style="fill:var(--r1)"/>
+  <polygon points="820,121 1052,118 1074,654 900,660" style="fill:var(--r3)"/>
+  <polygon points="210,640 1074,624 1074,654 210,672" style="fill:var(--r4)" opacity=".7"/>
+  <polygon points="222,128 1052,118 1074,654 210,672" fill="none" stroke="#1e241f" stroke-width="6" stroke-linejoin="round"/>
+  <path d="M520,124 l-14,40 l20,26 M820,121 l14,34 l-18,22 M420,672 l16,-36 l-22,-20 M1074,360 l-34,8" fill="none" stroke="#9b95a8" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <polygon points="214,134 214,120 260,116 270,104 282,116 520,112 532,102 544,112 820,108 834,98 846,108 1056,106 1060,122 1052,130" fill="#7dc43c" stroke="#1e241f" stroke-width="4" stroke-linejoin="round"/>
+  <polygon points="222,124 520,118 820,114 1050,112 1050,118 222,128" fill="#8fd14a"/>
+</g>
+<g id="lp-peb"><polygon points="0,0 12,-4 18,6 6,12" fill="#cdc7d6" stroke="#1e241f" stroke-width="3" stroke-linejoin="round"/></g>
+<g id="lp-ico-play"><path d="M6 3.5v17l14-8.5z" fill="currentColor"/></g>
+<g id="lp-ico-book" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h6a2 2 0 0 1 2 2v13a2 2 0 0 0-2-2H4zM20 5h-6a2 2 0 0 0-2 2v13a2 2 0 0 1 2-2h6z"/></g>
+<g id="lp-ico-pad" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8h12a4 4 0 0 1 4 4v3a3 3 0 0 1-5.4 1.8L15 15H9l-1.6 1.8A3 3 0 0 1 2 15v-3a4 4 0 0 1 4-4zM7 11v3M5.5 12.5h3"/></g>
+<g id="lp-ico-sliders" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></g>
+<g id="lp-ico-car" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 15v-3l2-5h9l3 5h4v3z"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/></g>
+<g id="lp-ico-flask" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3M7 15h10"/></g>
+<g id="lp-ico-restart" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4v6h6M5.5 15a7.5 7.5 0 1 0 1-8.5L4 10"/></g>
+<g id="lp-ico-film" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9l5 3-5 3z"/></g>
+<g id="lp-ico-home" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7M5 10v10h14V10"/></g>
+<g id="lp-ico-pause"><rect x="5" y="4" width="5" height="16" rx="1" fill="currentColor"/><rect x="14" y="4" width="5" height="16" rx="1" fill="currentColor"/></g>
+<g id="lp-ico-cam" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></g>
+<g id="lp-ico-battery" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="4" width="12" height="17" rx="2"/><path d="M10 2h4M13 8l-3 5h4l-3 5"/></g>
+<g id="lp-ico-wrench" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 6.5a4 4 0 0 0-5 5L3 18l3 3 6.5-6.5a4 4 0 0 0 5-5l-2.5 2.5-3-3z"/></g>
+<g id="lp-ico-medkit" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="14" rx="2"/><path d="M9 6V4h6v2M12 10v6M9 13h6"/></g>
+<g id="lp-ico-sonic" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2.5"/><path d="M7.5 7.5a6.4 6.4 0 0 0 0 9M16.5 7.5a6.4 6.4 0 0 1 0 9M4.5 4.5a10.6 10.6 0 0 0 0 15M19.5 4.5a10.6 10.6 0 0 1 0 15"/></g>
+<g id="lp-ico-taunt" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10v4h4l6 5V5L7 10zM16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></g>
+<g id="lp-ico-bottle" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2h4M10.5 2v4.5L8 10v10a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2V10l-2.5-3.5V2M8 14h8"/></g>
+<g id="lp-ico-fire" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22c4 0 7-2.6 7-6.6 0-4.4-4-6.4-4-11.4-3 1.5-5 4.5-5 7.5-1-1-1.5-2-1.5-3.5C6 9.6 5 12 5 15.4 5 19.4 8 22 12 22z"/></g>
+</defs>
+</svg>
+
+<!-- ============================ 1 · ANA MENÜ ============================ -->
+<section class="lp-screen lp-menu is-active" id="start-overlay" aria-label="Ana menü">
+  <div class="lp-menu__title">
+    <div class="lp-title" role="img" aria-label="Last Pulse"><span class="lp-title__o1">LAST PULSE</span><span class="lp-title__o2">LAST PULSE</span><span class="lp-title__f">LAST PULSE</span></div>
+    <svg width="540" height="40" viewBox="0 0 540 40" aria-hidden="true" style="margin: 2px 0 0 12px">
+      <path d="M0,20 H150 L166,20 L176,5 L190,36 L204,2 L216,28 L224,20 H330 L342,20 L350,11 L360,31 L368,20 H540" fill="none" stroke="#1e241f" stroke-width="9" stroke-linejoin="round" stroke-linecap="round"/>
+      <path class="lp-ecg__line" d="M0,20 H150 L166,20 L176,5 L190,36 L204,2 L216,28 L224,20 H330 L342,20 L350,11 L360,31 L368,20 H540" fill="none" stroke="#f2d23a" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+    </svg>
+  </div>
+
+  <nav class="lp-menu__nav" aria-label="Ana menü">
+    <button class="lp-btn lp-btn--lg" id="btn-start" data-lp-panel="play">
+      <svg class="lp-btn__head" viewBox="0 0 60 60" aria-hidden="true"><use href="#lp-zh"/></svg>
+      <svg class="lp-btn__rock lp-rock-orange" viewBox="0 0 380 68" preserveAspectRatio="none" aria-hidden="true"><use href="#lp-rock"/></svg>
+      <svg class="lp-btn__hands" viewBox="0 0 62 16" aria-hidden="true"><use href="#lp-hands"/></svg>
+      <span class="lp-btn__icon"><svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><use href="#lp-ico-play"/></svg></span>
+      <span class="lp-btn__label"><span class="o">OYNA</span><span class="f">OYNA</span></span>
+    </button>
+    <button class="lp-btn" id="lp-btn-howto" data-lp-panel="how">
+      <svg class="lp-btn__head" viewBox="0 0 60 60" aria-hidden="true"><use href="#lp-zh2"/></svg>
+      <svg class="lp-btn__rock lp-rock-gray" viewBox="0 0 380 68" preserveAspectRatio="none" aria-hidden="true"><use href="#lp-rock"/></svg>
+      <svg class="lp-btn__hands" viewBox="0 0 62 16" aria-hidden="true"><use href="#lp-hands"/></svg>
+      <span class="lp-btn__icon"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><use href="#lp-ico-book"/></svg></span>
+      <span class="lp-btn__label"><span class="o">OYNANIŞ</span><span class="f">OYNANIŞ</span></span>
+    </button>
+    <button class="lp-btn" id="lp-btn-controls" data-lp-panel="ctrl">
+      <svg class="lp-btn__head" viewBox="0 0 60 60" aria-hidden="true"><use href="#lp-zh"/></svg>
+      <svg class="lp-btn__rock lp-rock-gray" viewBox="0 0 380 68" preserveAspectRatio="none" aria-hidden="true"><use href="#lp-rock"/></svg>
+      <svg class="lp-btn__hands" viewBox="0 0 62 16" aria-hidden="true"><use href="#lp-hands"/></svg>
+      <span class="lp-btn__icon"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><use href="#lp-ico-pad"/></svg></span>
+      <span class="lp-btn__label"><span class="o">KONTROLLER</span><span class="f">KONTROLLER</span></span>
+    </button>
+    <button class="lp-btn" id="lp-btn-settings" data-lp-panel="set">
+      <svg class="lp-btn__head" viewBox="0 0 60 60" aria-hidden="true"><use href="#lp-zh2"/></svg>
+      <svg class="lp-btn__rock lp-rock-gray" viewBox="0 0 380 68" preserveAspectRatio="none" aria-hidden="true"><use href="#lp-rock"/></svg>
+      <svg class="lp-btn__hands" viewBox="0 0 62 16" aria-hidden="true"><use href="#lp-hands"/></svg>
+      <span class="lp-btn__icon"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><use href="#lp-ico-sliders"/></svg></span>
+      <span class="lp-btn__label"><span class="o">AYARLAR</span><span class="f">AYARLAR</span></span>
+    </button>
+    <button class="lp-btn" id="btn-start-garage" data-lp-panel="gar">
+      <svg class="lp-btn__head" viewBox="0 0 60 60" aria-hidden="true"><use href="#lp-zh"/></svg>
+      <svg class="lp-btn__rock lp-rock-gray" viewBox="0 0 380 68" preserveAspectRatio="none" aria-hidden="true"><use href="#lp-rock"/></svg>
+      <svg class="lp-btn__hands" viewBox="0 0 62 16" aria-hidden="true"><use href="#lp-hands"/></svg>
+      <span class="lp-btn__icon"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><use href="#lp-ico-car"/></svg></span>
+      <span class="lp-btn__label"><span class="o">GARAJ</span><span class="f">GARAJ</span></span>
+    </button>
+    <a class="lp-btn" id="lp-btn-lab" href="./lab.html" data-lp-panel="lab">
+      <svg class="lp-btn__head" viewBox="0 0 60 60" aria-hidden="true"><use href="#lp-zh2"/></svg>
+      <svg class="lp-btn__rock lp-rock-gray" viewBox="0 0 380 68" preserveAspectRatio="none" aria-hidden="true"><use href="#lp-rock"/></svg>
+      <svg class="lp-btn__hands" viewBox="0 0 62 16" aria-hidden="true"><use href="#lp-hands"/></svg>
+      <span class="lp-btn__icon"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><use href="#lp-ico-flask"/></svg></span>
+      <span class="lp-btn__label"><span class="o">ATÖLYE / LAB</span><span class="f">ATÖLYE / LAB</span></span>
+    </a>
+  </nav>
+
+  <div class="lp-menu__foot"><span><span class="lp-kbd">ENTER</span> SEÇ</span><span><span class="lp-kbd">ESC</span> GERİ</span><span>v0.3</span></div>
+
+  <div class="lp-card lp-menu__card">
+    <div class="lp-panel is-active" data-panel="play">
+      <div style="display: flex; align-items: center; gap: 8px"><span class="lp-chip lp-chip--dark">2035 KIRSAL TAHLİYE</span><span class="lp-rec" style="margin-left: auto"></span><span style="font-size: 11px; font-weight: 900; letter-spacing: .1em; color: #ae3627">TELSİZ</span></div>
+      <p class="lp-radio" id="lp-radio"></p>
+      <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+        <div class="lp-stat"><div class="lp-stat__k">HEDEF</div><div class="lp-stat__v">1160m</div></div>
+        <div class="lp-stat"><div class="lp-stat__k">ARAÇ</div><div class="lp-stat__v">KAÇIŞ-35</div></div>
+        <div class="lp-stat"><div class="lp-stat__k">KOLTUK</div><div class="lp-stat__v">4</div></div>
+      </div>
+    </div>
+    <div class="lp-panel" data-panel="how">
+      <h2 class="lp-card__head">OYNANIŞ</h2>
+      <div style="display: flex; flex-direction: column; gap: 12px; font-size: 15px; line-height: 1.4">
+        <div style="display: flex; gap: 12px"><span class="lp-num">1</span><span><b>Tepeye ulaş.</b> Tahliye noktası 1160 metrede; pickup bozulursa yaya devam et.</span></div>
+        <div style="display: flex; gap: 12px"><span class="lp-num">2</span><span><b>Kimi kurtaracağını seç.</b> Kulübe ve mağaralarda saklananlar var, araçta yer sınırlı.</span></div>
+        <div style="display: flex; gap: 12px"><span class="lp-num">3</span><span><b>Sessiz kal.</b> Dur ve görünme; şişe at, taunt ile çek, ateş çemberine sığın.</span></div>
+      </div>
+    </div>
+    <div class="lp-panel" data-panel="ctrl">
+      <h2 class="lp-card__head">KONTROLLER</h2>
+      <div style="display: grid; grid-template-columns: auto 1fr; gap: 9px 14px; align-items: center; font-size: 15px; font-weight: 500">
+        <span class="lp-kbd">W A S D</span><span>Sürüş / yürüyüş</span>
+        <span class="lp-kbd">SHIFT</span><span>Nitro / koşma</span>
+        <span class="lp-kbd">E</span><span>Pickup’tan in / bin</span>
+        <span class="lp-kbd">SPACE</span><span>Korna / kaçınma</span>
+        <span><span class="lp-kbd">Q</span> <span class="lp-kbd">T</span> <span class="lp-kbd">G</span></span><span>Şişe / taunt / ateş çemberi</span>
+        <span class="lp-kbd">C</span><span>1. / 3. kişi kamera</span>
+      </div>
+    </div>
+    <div class="lp-panel" data-panel="set">
+      <h2 class="lp-card__head">AYARLAR</h2>
+      <div style="display: flex; flex-direction: column; gap: 12px">
+        <label class="lp-row">Genel ses<span style="display: flex; align-items: center; gap: 10px"><input type="range" min="0" max="100" step="1" value="80" id="lp-set-master" data-lp-out="lp-set-master-val"><output id="lp-set-master-val">80</output></span></label>
+        <label class="lp-row">Müzik<span style="display: flex; align-items: center; gap: 10px"><input type="range" min="0" max="100" step="1" value="22" id="lp-set-bgm" data-lp-out="lp-set-bgm-val"><output id="lp-set-bgm-val">22</output></span></label>
+        <div class="lp-row">Zorluk<div class="lp-seg" id="lp-set-diff"><button>KOLAY</button><button class="is-on">NORMAL</button><button>ZOR</button></div></div>
+        <div class="lp-row">Grafik<div class="lp-seg" id="lp-set-gfx"><button>DÜŞÜK</button><button class="is-on">ORTA</button><button>YÜKSEK</button></div></div>
+        <div class="lp-row">Kamera<div class="lp-seg" id="lp-set-cam"><button>1. KİŞİ</button><button class="is-on">3. KİŞİ</button></div></div>
+      </div>
+    </div>
+    <div class="lp-panel" data-panel="gar">
+      <h2 class="lp-card__head">GARAJ</h2>
+      <p style="margin: 0; font-size: 15px; line-height: 1.55">KAÇIŞ-35 için renk, parça ve modifiye seçimi. Oyundaki Garaj ekranını açar.</p>
+    </div>
+    <div class="lp-panel" data-panel="lab">
+      <h2 class="lp-card__head">ATÖLYE / LAB</h2>
+      <p style="margin: 0; font-size: 15px; line-height: 1.55">Departman test labları: yaya mekanikleri, zombi sınıfları, araç testleri. <b>lab.html</b> sayfasını açar.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ 2 · YÜKLEME ============================ -->
+<section class="lp-screen" id="lp-loading" aria-label="Yükleniyor">
+  <div class="lp-loading__title"><div class="lp-title" role="img" aria-label="Last Pulse"><span class="lp-title__o1">LAST PULSE</span><span class="lp-title__o2">LAST PULSE</span><span class="lp-title__f">LAST PULSE</span></div></div>
+  <div class="lp-loading__tip"><div class="lp-card"><span class="lp-chip lp-chip--dark" style="color: #f2d23a">İPUCU</span><span id="lp-load-tip"></span></div></div>
+  <div class="lp-load">
+    <div class="lp-load__lane" aria-hidden="true">
+      <svg class="lp-load__car" viewBox="-10 -90 200 110" style="overflow: visible">
+        <g class="lp-car">
+          <circle class="lp-dust" cx="-6" cy="0" r="9" fill="#dbc69d"/><circle class="lp-dust" cx="-14" cy="-6" r="7" fill="#dbc69d" style="animation-delay: -.35s"/>
+          <ellipse cx="90" cy="6" rx="96" ry="7" fill="#1e241f" opacity=".2"/>
+          <g transform="scale(1.2)">
+            <rect x="0" y="-20" width="150" height="10" fill="#22252a"/>
+            <polygon points="0,-46 72,-46 72,-18 0,-18" fill="#e2741f"/><polygon points="0,-30 72,-30 72,-18 0,-18" fill="#c25e14"/><polygon points="4,-46 68,-46 68,-40 4,-40" fill="#22252a"/>
+            <polygon points="72,-18 150,-18 150,-42 124,-46 112,-68 76,-68 72,-46" fill="#e2741f"/><polygon points="124,-46 150,-42 150,-18 124,-18" fill="#c25e14"/>
+            <polygon points="76,-68 112,-68 114,-64 78,-64" fill="#22252a"/><polygon points="80,-62 108,-62 118,-46 80,-46" fill="#1d2733"/>
+            <rect x="0" y="-42" width="4" height="10" fill="#d64c3b"/><rect x="146" y="-38" width="4" height="7" fill="#ffe9a6"/>
+            <g class="lp-wheel"><circle cx="32" cy="-10" r="13" fill="#22252a"/><rect x="30" y="-20" width="4" height="20" fill="#6e6878"/></g>
+            <g class="lp-wheel"><circle cx="122" cy="-10" r="13" fill="#22252a"/><rect x="120" y="-20" width="4" height="20" fill="#6e6878"/></g>
+          </g>
+        </g>
+      </svg>
+      <svg class="lp-load__zombie" viewBox="-40 -96 80 100" style="overflow: visible"><g class="lp-run">
+        <ellipse cx="0" cy="2" rx="18" ry="4" fill="#1e241f" opacity=".18"/>
+        <g class="lp-leg-a"><rect x="-5" y="-30" width="9" height="30" fill="#2a2f45"/></g><g class="lp-leg-b"><rect x="-4" y="-30" width="9" height="30" fill="#232838"/></g>
+        <g transform="rotate(14 0 -30)"><polygon points="-13,-64 13,-64 14,-28 -14,-28" fill="#2f8fc8"/><polygon points="0,-64 13,-64 14,-28 0,-28" fill="#2577ab"/>
+        <polygon points="6,-62 38,-58 38,-50 6,-54" fill="#6cc04a"/><polygon points="4,-54 34,-48 34,-41 4,-46" fill="#58a83b"/>
+        <polygon points="-12,-66 12,-66 14,-78 10,-90 -10,-90 -14,-78" fill="#6cc04a"/><polygon points="0,-66 12,-66 14,-78 10,-90 0,-90" fill="#58a83b"/>
+        <polygon points="-15,-79 -11,-94 11,-94 15,-79 6,-83 -6,-83" fill="#1d2228"/><rect x="6" y="-78" width="4" height="4" fill="#1d2228"/></g></g></svg>
+      <svg class="lp-load__zombie" viewBox="-40 -96 80 100" style="overflow: visible"><g class="lp-run" style="animation-delay: -.1s">
+        <ellipse cx="0" cy="2" rx="18" ry="4" fill="#1e241f" opacity=".18"/>
+        <g class="lp-leg-a" style="animation-delay: -.1s"><rect x="-5" y="-30" width="9" height="30" fill="#2a2f45"/></g><g class="lp-leg-b" style="animation-delay: -.1s"><rect x="-4" y="-30" width="9" height="30" fill="#232838"/></g>
+        <g transform="rotate(14 0 -30)"><polygon points="-13,-64 13,-64 14,-28 -14,-28" fill="#d23b3b"/><polygon points="0,-64 13,-64 14,-28 0,-28" fill="#b02f2f"/>
+        <polygon points="6,-62 38,-58 38,-50 6,-54" fill="#6cc04a"/><polygon points="4,-54 34,-48 34,-41 4,-46" fill="#58a83b"/>
+        <polygon points="-12,-66 12,-66 14,-78 10,-90 -10,-90 -14,-78" fill="#6cc04a"/><polygon points="0,-66 12,-66 14,-78 10,-90 0,-90" fill="#58a83b"/>
+        <polygon points="-15,-79 -11,-94 11,-94 15,-79 6,-83 -6,-83" fill="#1d2228"/><rect x="6" y="-78" width="4" height="4" fill="#1d2228"/></g></g></svg>
+      <svg class="lp-load__zombie" viewBox="-40 -96 80 100" style="overflow: visible"><g class="lp-run" style="animation-delay: -.2s">
+        <ellipse cx="0" cy="2" rx="18" ry="4" fill="#1e241f" opacity=".18"/>
+        <g class="lp-leg-a" style="animation-delay: -.2s"><rect x="-5" y="-30" width="9" height="30" fill="#2a2f45"/></g><g class="lp-leg-b" style="animation-delay: -.2s"><rect x="-4" y="-30" width="9" height="30" fill="#232838"/></g>
+        <g transform="rotate(14 0 -30)"><polygon points="-13,-64 13,-64 14,-28 -14,-28" fill="#2f8fc8"/><polygon points="0,-64 13,-64 14,-28 0,-28" fill="#2577ab"/>
+        <polygon points="6,-62 38,-58 38,-50 6,-54" fill="#6cc04a"/><polygon points="4,-54 34,-48 34,-41 4,-46" fill="#58a83b"/>
+        <polygon points="-12,-66 12,-66 14,-78 10,-90 -10,-90 -14,-78" fill="#6cc04a"/><polygon points="0,-66 12,-66 14,-78 10,-90 0,-90" fill="#58a83b"/>
+        <polygon points="-15,-79 -11,-94 11,-94 15,-79 6,-83 -6,-83" fill="#1d2228"/><rect x="6" y="-78" width="4" height="4" fill="#1d2228"/></g></g></svg>
+    </div>
+    <div class="lp-load__bar" role="progressbar" aria-label="Yükleniyor" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+      <svg class="lp-load__grass" viewBox="0 0 1000 16" preserveAspectRatio="none" aria-hidden="true"><polygon points="0,16 0,8 30,6 40,0 50,6 300,4 312,-2 322,4 640,4 652,-2 662,4 1000,6 1000,16" fill="#7dc43c" stroke="#1e241f" stroke-width="3" stroke-linejoin="round"/></svg>
+      <svg class="lp-load__head" viewBox="0 0 60 60"><use href="#lp-zh"/></svg><svg class="lp-load__head" viewBox="0 0 60 60"><use href="#lp-zh2"/></svg><svg class="lp-load__head" viewBox="0 0 60 60"><use href="#lp-zh"/></svg><svg class="lp-load__head" viewBox="0 0 60 60"><use href="#lp-zh2"/></svg><svg class="lp-load__head" viewBox="0 0 60 60"><use href="#lp-zh"/></svg><svg class="lp-load__head" viewBox="0 0 60 60"><use href="#lp-zh2"/></svg><svg class="lp-load__head" viewBox="0 0 60 60"><use href="#lp-zh"/></svg><svg class="lp-load__head" viewBox="0 0 60 60"><use href="#lp-zh2"/></svg><svg class="lp-load__head" viewBox="0 0 60 60"><use href="#lp-zh"/></svg>
+      <svg class="lp-load__head" viewBox="0 0 60 60"><use href="#lp-zh2"/></svg><svg class="lp-load__head" viewBox="0 0 60 60"><use href="#lp-zh"/></svg><svg class="lp-load__head" viewBox="0 0 60 60"><use href="#lp-zh2"/></svg><svg class="lp-load__head" viewBox="0 0 60 60"><use href="#lp-zh"/></svg><svg class="lp-load__head" viewBox="0 0 60 60"><use href="#lp-zh2"/></svg><svg class="lp-load__head" viewBox="0 0 60 60"><use href="#lp-zh"/></svg><svg class="lp-load__head" viewBox="0 0 60 60"><use href="#lp-zh2"/></svg><svg class="lp-load__head" viewBox="0 0 60 60"><use href="#lp-zh"/></svg><svg class="lp-load__head" viewBox="0 0 60 60"><use href="#lp-zh2"/></svg>
+      <svg class="lp-load__head" viewBox="0 0 60 60"><use href="#lp-zh"/></svg><svg class="lp-load__head" viewBox="0 0 60 60"><use href="#lp-zh2"/></svg><svg class="lp-load__head" viewBox="0 0 60 60"><use href="#lp-zh"/></svg><svg class="lp-load__head" viewBox="0 0 60 60"><use href="#lp-zh2"/></svg><svg class="lp-load__head" viewBox="0 0 60 60"><use href="#lp-zh"/></svg><svg class="lp-load__head" viewBox="0 0 60 60"><use href="#lp-zh2"/></svg><svg class="lp-load__head" viewBox="0 0 60 60"><use href="#lp-zh"/></svg><svg class="lp-load__head" viewBox="0 0 60 60"><use href="#lp-zh2"/></svg><svg class="lp-load__head" viewBox="0 0 60 60"><use href="#lp-zh"/></svg>
+    </div>
+    <div class="lp-load__meta">
+      <svg class="lp-beat" width="30" height="26" viewBox="0 0 34 30" aria-hidden="true"><path d="M17,28 C5,19 2,13 2,8.5 C2,4.5 5,2 8.8,2 C12.2,2 15,4 17,7 C19,4 21.8,2 25.2,2 C29,2 32,4.5 32,8.5 C32,13 29,19 17,28 Z" fill="#d64c3b" stroke="#1e241f" stroke-width="3" stroke-linejoin="round"/></svg>
+      <span class="lp-load__label">YÜKLENİYOR</span>
+      <span class="lp-load__pct" id="lp-load-pct">%0</span>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ 3 · OYUN İÇİ HUD ============================ -->
+<section class="lp-screen" id="hud" aria-label="Oyun içi arayüz">
+  <div class="lp-hud__tl">
+    <button class="lp-sq lp-sq--top" id="btn-pause" aria-label="Duraklat (P)">
+      <svg class="lp-sq__bg lp-rock-gray" viewBox="0 0 64 66" preserveAspectRatio="none" aria-hidden="true"><use href="#lp-sq"/></svg>
+      <span class="lp-sq__icon"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><use href="#lp-ico-pause"/></svg></span>
+      <span class="lp-key">P</span>
+    </button>
+    <span class="lp-chip" id="pause-zone-hud" data-lp-zone>ÇAMLI VADİ</span>
+  </div>
+
+  <div class="lp-hud__compass">
+    <div class="lp-compass"><div class="lp-compass__ticks"><span>B</span><span>·</span><span style="color: #1e241f">K</span><span>·</span><span>D</span><span>·</span><span>G</span></div><div class="lp-compass__mark"></div></div>
+    <div style="display: flex; justify-content: center; margin-top: 9px"><span class="lp-chip lp-chip--ochre"><svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 22V3M5 4h12l-3 4 3 4H5" fill="none" stroke="#1e241f" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/></svg>TAHLİYE TEPESİ · <span id="lp-goal-dist">420m</span></span></div>
+  </div>
+
+  <div class="lp-hud__tr">
+    <span class="lp-chip"><svg width="13" height="13" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l3 7h7l-5.5 4.5 2 7.5-6.5-4.5-6.5 4.5 2-7.5L2 9h7z" fill="#e08d22" stroke="#1e241f" stroke-width="2" stroke-linejoin="round"/></svg>İTİBAR <span id="lp-rep">50</span></span>
+    <button class="lp-sq lp-sq--top" id="btn-garage" aria-label="Garaj">
+      <svg class="lp-sq__bg lp-rock-gray" viewBox="0 0 64 66" preserveAspectRatio="none" aria-hidden="true"><use href="#lp-sq"/></svg>
+      <span class="lp-sq__icon"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><use href="#lp-ico-wrench"/></svg></span>
+      <span class="lp-key">G</span>
+    </button>
+    <button class="lp-sq lp-sq--top" id="btn-cam" aria-label="Kamera değiştir (C)">
+      <svg class="lp-sq__bg lp-rock-gray" viewBox="0 0 64 66" preserveAspectRatio="none" aria-hidden="true"><use href="#lp-sq"/></svg>
+      <span class="lp-sq__icon"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><use href="#lp-ico-cam"/></svg></span>
+      <span class="lp-key">C</span>
+    </button>
+  </div>
+
+  <button class="lp-tab lp-tab--left" id="lp-pulse-panel" aria-label="Nabız paneli">
+    <svg class="lp-tab__bg lp-rock-light" viewBox="0 0 304 170" preserveAspectRatio="none" aria-hidden="true"><use href="#lp-tab"/></svg>
+    <div class="lp-tab__in">
+      <div class="lp-tab__row">
+        <svg class="lp-pulse__heart" width="22" height="20" viewBox="0 0 34 30" aria-hidden="true"><path d="M17,28 C5,19 2,13 2,8.5 C2,4.5 5,2 8.8,2 C12.2,2 15,4 17,7 C19,4 21.8,2 25.2,2 C29,2 32,4.5 32,8.5 C32,13 29,19 17,28 Z" fill="#d64c3b" stroke="#1e241f" stroke-width="3" stroke-linejoin="round"/></svg>
+        <span>NABIZ</span><span class="lp-tab__big" id="lp-bpm">84</span><span style="font-size: 10px">BPM</span>
+      </div>
+      <div class="lp-screen-dark"><svg width="256" height="44" viewBox="0 0 256 44" aria-hidden="true"><path class="lp-pulse__line" d="M0,22 H16 L22,22 L27,8 L34,39 L41,4 L48,32 L53,22 H96 L102,22 L107,8 L114,39 L121,4 L128,32 L133,22 H176 L182,22 L187,8 L194,39 L201,4 L208,32 L213,22 H256" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/></svg></div>
+      <div class="lp-bar"><span class="lp-bar__k">CAN</span><div class="lp-bar__t"><div class="lp-bar__f" id="lp-hp-fill" style="width: 74%; background: #8ee65a"></div></div><span class="lp-bar__v" id="lp-hp-val">74</span></div>
+      <div class="lp-bar"><span class="lp-bar__k">STAMİNA</span><div class="lp-bar__t"><div class="lp-bar__f" id="lp-st-fill" style="width: 68%; background: #f2d23a"></div></div><span class="lp-bar__v" id="lp-st-val">68</span></div>
+    </div>
+  </button>
+
+  <div class="lp-tab lp-tab--right" id="lp-map-panel">
+    <svg class="lp-tab__bg lp-rock-light" viewBox="0 0 304 170" preserveAspectRatio="none" aria-hidden="true"><use href="#lp-tab"/></svg>
+    <div class="lp-tab__in" style="flex-direction: row; gap: 14px; align-items: center">
+      <div id="lp-minimap" style="flex: none; width: 104px; height: 104px; border-radius: 50%; background: #7cc43b; border: 4px solid #1e241f; overflow: hidden" aria-label="Mini harita"></div>
+      <div style="flex: 1; display: flex; flex-direction: column; gap: 6px">
+        <div class="lp-tab__row" style="gap: 6px"><svg width="22" height="18" viewBox="0 0 24 20" aria-hidden="true"><path d="M2 13v-3l2-5h9l3 5h4v3z" fill="#e2741f" stroke="#1e241f" stroke-width="2.2" stroke-linejoin="round"/><circle cx="6" cy="15" r="2.5" fill="#1e241f"/><circle cx="16" cy="15" r="2.5" fill="#1e241f"/></svg>KAÇIŞ-35</div>
+        <div style="font-family: 'Lilita One', Rubik, sans-serif; font-size: 22px; letter-spacing: .02em"><span id="lp-dist">1144m</span> <span id="lp-eta" style="font-family: Rubik, sans-serif; font-size: 11px; font-weight: 900; letter-spacing: .1em">· 58sn</span></div>
+        <div class="lp-bar"><span class="lp-bar__k" style="width: 46px">GÖVDE</span><div class="lp-bar__t"><div class="lp-bar__f" id="lp-car-hp" style="width: 62%; background: #e2741f"></div></div></div>
+        <div class="lp-bar"><span class="lp-bar__k" style="width: 46px">ENERJİ</span><div class="lp-bar__t"><div class="lp-bar__f" id="lp-car-en" style="width: 45%; background: #27948d"></div></div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="lp-chip lp-hud__hint" id="lp-car-hint">PICKUP YAKINDA<span class="lp-key">E</span>BİN</div>
+
+  <div class="lp-dock">
+    <button class="lp-sq lp-sq--item" id="btn-item-battery" aria-label="Enerji hücresi (1)">
+      <svg class="lp-sq__bg lp-rock-gray" viewBox="0 0 64 66" preserveAspectRatio="none" aria-hidden="true"><use href="#lp-sq"/></svg>
+      <span class="lp-sq__icon"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><use href="#lp-ico-battery"/></svg></span>
+      <span class="lp-sq__count" id="cnt-battery">2</span><span class="lp-key">1</span>
+    </button>
+    <button class="lp-sq lp-sq--item" id="btn-item-scrap" aria-label="Tamir kiti (2)">
+      <svg class="lp-sq__bg lp-rock-gray" viewBox="0 0 64 66" preserveAspectRatio="none" aria-hidden="true"><use href="#lp-sq"/></svg>
+      <span class="lp-sq__icon"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><use href="#lp-ico-wrench"/></svg></span>
+      <span class="lp-sq__count" id="cnt-scrap">1</span><span class="lp-key">2</span>
+    </button>
+    <button class="lp-sq lp-sq--item" id="btn-item-medkit" aria-label="Medkit (3)">
+      <svg class="lp-sq__bg lp-rock-gray" viewBox="0 0 64 66" preserveAspectRatio="none" aria-hidden="true"><use href="#lp-sq"/></svg>
+      <span class="lp-sq__icon"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><use href="#lp-ico-medkit"/></svg></span>
+      <span class="lp-sq__count" id="cnt-medkit">3</span><span class="lp-key">3</span>
+    </button>
+    <span class="lp-dock__sep"></span>
+    <div class="lp-dock__group" id="lp-dock-car" hidden>
+      <button class="lp-sq" id="btn-pulse" aria-label="Sonik korna (Space)">
+        <svg class="lp-sq__bg lp-rock-gray" viewBox="0 0 64 66" preserveAspectRatio="none" aria-hidden="true"><use href="#lp-sq"/></svg><span class="lp-sq__glow"></span>
+        <span class="lp-sq__icon lp-sq__icon--car"><svg width="30" height="30" viewBox="0 0 24 24" aria-hidden="true"><use href="#lp-ico-sonic"/></svg></span>
+        <span class="lp-sq__cd" id="pulse-cd" hidden></span><span class="lp-key">SPC</span>
+      </button>
+    </div>
+    <div class="lp-dock__group" id="lp-dock-foot">
+      <button class="lp-sq" id="btn-taunt" aria-label="Taunt (T)">
+        <svg class="lp-sq__bg lp-rock-gray" viewBox="0 0 64 66" preserveAspectRatio="none" aria-hidden="true"><use href="#lp-sq"/></svg><span class="lp-sq__glow"></span>
+        <span class="lp-sq__icon"><svg width="30" height="30" viewBox="0 0 24 24" aria-hidden="true"><use href="#lp-ico-taunt"/></svg></span>
+        <span class="lp-sq__cd" id="taunt-cd" hidden></span><span class="lp-key">T</span>
+      </button>
+      <button class="lp-sq" id="btn-bottle" aria-label="Şişe fırlat (Q)">
+        <svg class="lp-sq__bg lp-rock-gray" viewBox="0 0 64 66" preserveAspectRatio="none" aria-hidden="true"><use href="#lp-sq"/></svg><span class="lp-sq__glow"></span>
+        <span class="lp-sq__icon"><svg width="30" height="30" viewBox="0 0 24 24" aria-hidden="true"><use href="#lp-ico-bottle"/></svg></span>
+        <span class="lp-sq__cd" hidden></span><span class="lp-sq__count" id="cnt-bottle">5</span><span class="lp-key">Q</span>
+      </button>
+      <button class="lp-sq" id="btn-firering" aria-label="Ateş çemberi (G)">
+        <svg class="lp-sq__bg lp-rock-gray" viewBox="0 0 64 66" preserveAspectRatio="none" aria-hidden="true"><use href="#lp-sq"/></svg><span class="lp-sq__glow"></span>
+        <span class="lp-sq__icon lp-sq__icon--fire"><svg width="30" height="30" viewBox="0 0 24 24" aria-hidden="true"><use href="#lp-ico-fire"/></svg></span>
+        <span class="lp-sq__cd" id="firering-cd" hidden></span><span class="lp-key">G</span>
+      </button>
+    </div>
+    <button class="lp-sq is-ready" id="btn-toggle-car" aria-label="Araca bin / in (E)">
+      <svg class="lp-sq__bg lp-rock-gray" viewBox="0 0 64 66" preserveAspectRatio="none" aria-hidden="true"><use href="#lp-sq"/></svg><span class="lp-sq__glow"></span>
+      <span class="lp-sq__icon lp-sq__icon--car"><svg width="30" height="30" viewBox="0 0 24 24" aria-hidden="true"><use href="#lp-ico-car"/></svg></span>
+      <span class="lp-key">E</span><span id="car-toggle-label" hidden>Araca bin</span>
+    </button>
+  </div>
+</section>
+
+<!-- ============================ 4 · DURAKLATMA ============================ -->
+<section class="lp-screen" id="pause-overlay" aria-label="Duraklatıldı">
+  <div class="lp-dim"></div>
+  <div class="lp-center">
+    <div class="lp-card lp-pause" role="dialog" aria-modal="true" aria-labelledby="lp-pause-title">
+      <div class="lp-pause__head">
+        <div class="lp-title" role="img" aria-label="Duraklatıldı" id="lp-pause-title"><span class="lp-title__o1">DURAKLATILDI</span><span class="lp-title__o2">DURAKLATILDI</span><span class="lp-title__f">DURAKLATILDI</span></div>
+        <div style="display: flex; gap: 8px"><span class="lp-chip lp-chip--dark" id="pause-zone" data-lp-zone>ÇAMLI VADİ</span><span class="lp-chip lp-chip--dark" style="background: #e08d22; color: #1e241f">TAHLİYEYE 420m</span></div>
+      </div>
+      <div class="lp-pause__grid">
+        <div class="lp-pause__left">
+          <div class="lp-well">
+            <h2 class="lp-card__head" style="font-size: 12px; color: #434d44; margin-bottom: 10px">SES AYARLARI</h2>
+            <div style="display: flex; flex-direction: column; gap: 10px">
+              <label class="lp-row">Genel ses<span style="display: flex; align-items: center; gap: 8px"><input type="range" min="0" max="150" step="1" value="100" id="pause-vol-master" data-lp-out="pause-vol-master-val" style="width: 130px"><output id="pause-vol-master-val">100</output></span></label>
+              <label class="lp-row">Müzik<span style="display: flex; align-items: center; gap: 8px"><input type="range" min="0" max="100" step="1" value="22" id="pause-vol-bgm" data-lp-out="pause-vol-bgm-val" style="width: 130px"><output id="pause-vol-bgm-val">22</output></span></label>
+              <div class="lp-row">Motor sesi<div class="lp-seg"><button id="btn-eng-sample" class="is-on">GERÇEK MP3</button><button id="btn-eng-synth">EV SYNTH</button></div></div>
+            </div>
+          </div>
+          <div class="lp-well" id="pause-crew-box">
+            <h2 class="lp-card__head" style="font-size: 12px; color: #434d44; margin-bottom: 10px">ARAÇTAKİ EKİP</h2>
+            <div class="lp-crew" id="pause-crew-list">
+              <div class="lp-crew__item"><span class="lp-crew__dot" style="background: #ef7a1e"></span>ORMANCI</div>
+              <div class="lp-crew__item"><span class="lp-crew__dot" style="background: #3a7bd5"></span>DOKTOR</div>
+            </div>
+          </div>
+        </div>
+        <div class="lp-pause__right">
+          <button class="lp-btn lp-btn--fluid lp-btn--sm" id="btn-resume" style="height: 66px; font-size: 28px">
+            <svg class="lp-btn__head" viewBox="0 0 60 60" aria-hidden="true"><use href="#lp-zh"/></svg>
+            <svg class="lp-btn__rock lp-rock-orange" viewBox="0 0 380 68" preserveAspectRatio="none" aria-hidden="true"><use href="#lp-rock"/></svg>
+            <svg class="lp-btn__hands" viewBox="0 0 62 16" aria-hidden="true"><use href="#lp-hands"/></svg>
+            <span class="lp-btn__icon"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><use href="#lp-ico-play"/></svg></span>
+            <span class="lp-btn__label"><span class="o">DEVAM ET</span><span class="f">DEVAM ET</span></span><span class="lp-key">ESC</span>
+          </button>
+          <button class="lp-btn lp-btn--fluid lp-btn--sm" id="btn-pause-garage">
+            <svg class="lp-btn__head" viewBox="0 0 60 60" aria-hidden="true"><use href="#lp-zh2"/></svg>
+            <svg class="lp-btn__rock lp-rock-gray" viewBox="0 0 380 68" preserveAspectRatio="none" aria-hidden="true"><use href="#lp-rock"/></svg>
+            <svg class="lp-btn__hands" viewBox="0 0 62 16" aria-hidden="true"><use href="#lp-hands"/></svg>
+            <span class="lp-btn__icon"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><use href="#lp-ico-car"/></svg></span>
+            <span class="lp-btn__label"><span class="o">GARAJ &amp; MODİFİYE</span><span class="f">GARAJ &amp; MODİFİYE</span></span>
+          </button>
+          <button class="lp-btn lp-btn--fluid lp-btn--sm" id="btn-pause-restart">
+            <svg class="lp-btn__head" viewBox="0 0 60 60" aria-hidden="true"><use href="#lp-zh"/></svg>
+            <svg class="lp-btn__rock lp-rock-red" viewBox="0 0 380 68" preserveAspectRatio="none" aria-hidden="true"><use href="#lp-rock"/></svg>
+            <svg class="lp-btn__hands" viewBox="0 0 62 16" aria-hidden="true"><use href="#lp-hands"/></svg>
+            <span class="lp-btn__icon"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><use href="#lp-ico-restart"/></svg></span>
+            <span class="lp-btn__label"><span class="o">YENİDEN BAŞLAT</span><span class="f">YENİDEN BAŞLAT</span></span>
+          </button>
+          <div class="lp-confirm" id="lp-restart-confirm" hidden>
+            <p>Emin misin? Bu koşudaki ilerleme kaybolur.</p>
+            <div class="lp-confirm__row"><button class="lp-flat-btn lp-flat-btn--danger" id="lp-restart-yes">EVET, BAŞLAT</button><button class="lp-flat-btn" id="lp-restart-no">VAZGEÇ</button></div>
+          </div>
+          <button class="lp-btn lp-btn--fluid lp-btn--sm" id="btn-pause-replay-intro">
+            <svg class="lp-btn__head" viewBox="0 0 60 60" aria-hidden="true"><use href="#lp-zh2"/></svg>
+            <svg class="lp-btn__rock lp-rock-gray" viewBox="0 0 380 68" preserveAspectRatio="none" aria-hidden="true"><use href="#lp-rock"/></svg>
+            <svg class="lp-btn__hands" viewBox="0 0 62 16" aria-hidden="true"><use href="#lp-hands"/></svg>
+            <span class="lp-btn__icon"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><use href="#lp-ico-film"/></svg></span>
+            <span class="lp-btn__label"><span class="o">GİRİŞ SİNEMATİĞİ</span><span class="f">GİRİŞ SİNEMATİĞİ</span></span>
+          </button>
+          <button class="lp-btn lp-btn--fluid lp-btn--sm" id="lp-btn-main-menu">
+            <svg class="lp-btn__head" viewBox="0 0 60 60" aria-hidden="true"><use href="#lp-zh"/></svg>
+            <svg class="lp-btn__rock lp-rock-gray" viewBox="0 0 380 68" preserveAspectRatio="none" aria-hidden="true"><use href="#lp-rock"/></svg>
+            <svg class="lp-btn__hands" viewBox="0 0 62 16" aria-hidden="true"><use href="#lp-hands"/></svg>
+            <span class="lp-btn__icon"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><use href="#lp-ico-home"/></svg></span>
+            <span class="lp-btn__label"><span class="o">ANA MENÜ</span><span class="f">ANA MENÜ</span></span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ 5 · NABIZ DURDU ============================ -->
+<section class="lp-screen" id="end-overlay" aria-label="Nabız durdu">
+  <div class="lp-dim"></div>
+  <div class="lp-center">
+    <div class="lp-death" role="dialog" aria-modal="true" aria-labelledby="end-title">
+      <svg class="lp-death__art" viewBox="0 0 1280 960" aria-hidden="true">
+        <g class="lp-death__grip"><use href="#lp-death-arm"/></g>
+        <g transform="translate(1280,0) scale(-1,1)"><g class="lp-death__grip"><use href="#lp-death-arm"/></g></g>
+        <g class="lp-rock-light"><use href="#lp-death-tab"/></g>
+        <g class="lp-death__grip"><use href="#lp-death-fingers"/></g>
+        <g transform="translate(1280,0) scale(-1,1)"><g class="lp-death__grip"><use href="#lp-death-fingers"/></g></g>
+        <use href="#lp-peb" transform="translate(180,700) scale(1.1)"/><use href="#lp-peb" transform="translate(1084,700) scale(1.1)"/>
+        <g class="lp-death__fall"><use href="#lp-peb" transform="translate(500,110) scale(.7)"/></g>
+        <g class="lp-death__fall" style="animation-delay: -1.3s"><use href="#lp-peb" transform="translate(770,104) scale(.7)"/></g>
+      </svg>
+      <div class="lp-death__body">
+        <div class="lp-title lp-title--red" role="img" aria-label="Nabız durdu" id="end-title"><span class="lp-title__o1">NABIZ DURDU</span><span class="lp-title__o2">NABIZ DURDU</span><span class="lp-title__f">NABIZ DURDU</span></div>
+        <div class="lp-screen-dark lp-death__ecg"><svg width="640" height="46" viewBox="0 0 640 46" aria-hidden="true"><path d="M0,24 H120 L130,24 L140,7 L152,41 L164,3 L176,33 L184,24 H300 L310,24 L316,16 L324,32 L330,24 H640" fill="none" stroke="#ff6a52" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/></svg></div>
+        <p class="lp-death__sub" id="end-subtitle">Sürü seni durdurdu: yaya mücadele sırasında enfekteler yetişti.</p>
+        <div class="lp-death__stats">
+          <div class="lp-cell"><div class="lp-cell__k">KURTARILAN</div><div class="lp-cell__v" id="es-rescued">2 / 4</div></div>
+          <div class="lp-cell"><div class="lp-cell__k">İTİBAR</div><div class="lp-cell__v" id="es-rep">140</div></div>
+          <div class="lp-cell"><div class="lp-cell__k">UNVAN</div><div class="lp-cell__v" id="es-rank" style="font-size: 21px; line-height: 1.55">İyi Kalpli</div></div>
+          <div class="lp-cell"><div class="lp-cell__k">SÜRE</div><div class="lp-cell__v" id="es-time">06:31</div></div>
+        </div>
+        <div class="lp-cell lp-death__log"><div class="lp-cell__k">KARAR KAYDI</div><ul id="end-log-list"><li>Kulübedeki ormancıyı ve doktoru araca aldın.</li><li>Köprüde yardım bekleyen yaşlı adamı geride bıraktın.</li></ul></div>
+        <div class="lp-death__actions">
+          <button class="lp-btn lp-btn--sm" id="btn-restart">
+            <svg class="lp-btn__head" viewBox="0 0 60 60" aria-hidden="true"><use href="#lp-zh"/></svg>
+            <svg class="lp-btn__rock lp-rock-orange" viewBox="0 0 380 68" preserveAspectRatio="none" aria-hidden="true"><use href="#lp-rock"/></svg>
+            <svg class="lp-btn__hands" viewBox="0 0 62 16" aria-hidden="true"><use href="#lp-hands"/></svg>
+            <span class="lp-btn__icon"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><use href="#lp-ico-restart"/></svg></span>
+            <span class="lp-btn__label"><span class="o">YENİDEN OYNA</span><span class="f">YENİDEN OYNA</span></span>
+          </button>
+          <button class="lp-btn lp-btn--sm" id="btn-end-garage">
+            <svg class="lp-btn__head" viewBox="0 0 60 60" aria-hidden="true"><use href="#lp-zh2"/></svg>
+            <svg class="lp-btn__rock lp-rock-gray" viewBox="0 0 380 68" preserveAspectRatio="none" aria-hidden="true"><use href="#lp-rock"/></svg>
+            <svg class="lp-btn__hands" viewBox="0 0 62 16" aria-hidden="true"><use href="#lp-hands"/></svg>
+            <span class="lp-btn__icon"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><use href="#lp-ico-car"/></svg></span>
+            <span class="lp-btn__label"><span class="o">GARAJ</span><span class="f">GARAJ</span></span>
+          </button>
+          <button class="lp-btn lp-btn--sm" id="lp-btn-end-menu">
+            <svg class="lp-btn__head" viewBox="0 0 60 60" aria-hidden="true"><use href="#lp-zh"/></svg>
+            <svg class="lp-btn__rock lp-rock-gray" viewBox="0 0 380 68" preserveAspectRatio="none" aria-hidden="true"><use href="#lp-rock"/></svg>
+            <svg class="lp-btn__hands" viewBox="0 0 62 16" aria-hidden="true"><use href="#lp-hands"/></svg>
+            <span class="lp-btn__icon"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><use href="#lp-ico-home"/></svg></span>
+            <span class="lp-btn__label"><span class="o">ANA MENÜ</span><span class="f">ANA MENÜ</span></span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ 6 · ISIRIK GEÇİŞİ ============================ -->
+<div class="lp-bite" id="lp-bite" aria-hidden="true">
+  <div class="lp-bite__dark"></div>
+  <svg class="lp-bite__jaw lp-bite__jaw--top" viewBox="0 0 1280 520" preserveAspectRatio="none"><use href="#lp-jaw"/></svg>
+  <svg class="lp-bite__jaw lp-bite__jaw--bottom" viewBox="0 0 1280 520" preserveAspectRatio="none"><use href="#lp-jaw" transform="translate(1320,520) scale(-1,-1)"/></svg>
+  <div class="lp-bite__ham">HAM!</div>
+</div>
+
+</div>
+<!-- ======================= ARAYÜZ KÖKÜ SONU ======================= -->
+
+<!-- Tanıtım: buton seti (oyuna taşınmaz, sadece hocaya göstermek için) -->
+<div class="demo-catalog lp-root" id="demo-catalog" style="pointer-events: auto">
+  <h2>1 · MENÜ BUTONU · KAYA RENGİ = ANLAM</h2>
+  <div class="demo-row">
+    <div class="demo-col"><button class="lp-btn" style="width: 340px"><svg class="lp-btn__head" viewBox="0 0 60 60"><use href="#lp-zh"/></svg><svg class="lp-btn__rock lp-rock-orange" viewBox="0 0 380 68" preserveAspectRatio="none"><use href="#lp-rock"/></svg><svg class="lp-btn__hands" viewBox="0 0 62 16"><use href="#lp-hands"/></svg><span class="lp-btn__label"><span class="o">DEVAM ET</span><span class="f">DEVAM ET</span></span></button><div class="demo-cap"><b>TURUNCU · ANA İŞ</b><br>Ekranda tek bir tane</div></div>
+    <div class="demo-col"><button class="lp-btn" style="width: 340px"><svg class="lp-btn__head" viewBox="0 0 60 60"><use href="#lp-zh2"/></svg><svg class="lp-btn__rock lp-rock-gray" viewBox="0 0 380 68" preserveAspectRatio="none"><use href="#lp-rock"/></svg><svg class="lp-btn__hands" viewBox="0 0 62 16"><use href="#lp-hands"/></svg><span class="lp-btn__label"><span class="o">AYARLAR</span><span class="f">AYARLAR</span></span></button><div class="demo-cap"><b>GRİ KAYA · NORMAL</b><br>Diğer bütün butonlar</div></div>
+    <div class="demo-col"><button class="lp-btn" style="width: 340px"><svg class="lp-btn__head" viewBox="0 0 60 60"><use href="#lp-zh"/></svg><svg class="lp-btn__rock lp-rock-red" viewBox="0 0 380 68" preserveAspectRatio="none"><use href="#lp-rock"/></svg><svg class="lp-btn__hands" viewBox="0 0 62 16"><use href="#lp-hands"/></svg><span class="lp-btn__label"><span class="o">YENİDEN BAŞLAT</span><span class="f">YENİDEN BAŞLAT</span></span></button><div class="demo-cap"><b>KIRMIZI · GERİ ALINAMAZ</b><br>Önce "emin misin?" sorar</div></div>
+  </div>
+  <h2>2 · DURUMLAR</h2>
+  <div class="demo-row">
+    <div class="demo-col"><button class="lp-btn lp-btn--sm" style="width: 200px"><svg class="lp-btn__head" viewBox="0 0 60 60"><use href="#lp-zh2"/></svg><svg class="lp-btn__rock lp-rock-gray" viewBox="0 0 380 68" preserveAspectRatio="none"><use href="#lp-rock"/></svg><svg class="lp-btn__hands" viewBox="0 0 62 16"><use href="#lp-hands"/></svg><span class="lp-btn__label"><span class="o">AYARLAR</span><span class="f">AYARLAR</span></span></button><div class="demo-cap"><b>NORMAL</b></div></div>
+    <div class="demo-col"><button class="lp-btn lp-btn--sm is-active" style="width: 200px"><svg class="lp-btn__head" viewBox="0 0 60 60"><use href="#lp-zh2"/></svg><svg class="lp-btn__rock lp-rock-gray" viewBox="0 0 380 68" preserveAspectRatio="none"><use href="#lp-rock"/></svg><svg class="lp-btn__hands" viewBox="0 0 62 16"><use href="#lp-hands"/></svg><span class="lp-btn__label"><span class="o">AYARLAR</span><span class="f">AYARLAR</span></span></button><div class="demo-cap"><b>ÜSTÜNE GELİNCE / SEÇİLİ</b><br>Kalkar, kafa fırlar</div></div>
+    <div class="demo-col"><button class="lp-btn lp-btn--sm is-locked" style="width: 200px" aria-disabled="true"><svg class="lp-btn__head" viewBox="0 0 60 60"><use href="#lp-zh"/></svg><svg class="lp-btn__rock lp-rock-gray" viewBox="0 0 380 68" preserveAspectRatio="none"><use href="#lp-rock"/></svg><svg class="lp-btn__hands" viewBox="0 0 62 16"><use href="#lp-hands"/></svg><span class="lp-btn__label"><span class="o">GARAJ</span><span class="f">GARAJ</span></span><span class="lp-btn__tag">YAKINDA</span></button><div class="demo-cap"><b>KİLİTLİ</b><br>Class: is-locked</div></div>
+  </div>
+  <h2>3 · OYUN İÇİ KARE TAŞ</h2>
+  <div class="demo-row">
+    <div class="demo-col"><button class="lp-sq"><svg class="lp-sq__bg lp-rock-gray" viewBox="0 0 64 66" preserveAspectRatio="none"><use href="#lp-sq"/></svg><span class="lp-sq__icon"><svg width="30" height="30" viewBox="0 0 24 24"><use href="#lp-ico-bottle"/></svg></span><span class="lp-sq__count">5</span><span class="lp-key">Q</span></button><div class="demo-cap"><b>HAZIR</b></div></div>
+    <div class="demo-col"><button class="lp-sq"><svg class="lp-sq__bg lp-rock-gray" viewBox="0 0 64 66" preserveAspectRatio="none"><use href="#lp-sq"/></svg><span class="lp-sq__icon"><svg width="30" height="30" viewBox="0 0 24 24"><use href="#lp-ico-taunt"/></svg></span><span class="lp-sq__cd" style="--cd: .6">3</span><span class="lp-key">T</span></button><div class="demo-cap"><b>BEKLEMEDE</b><br>setCooldown()</div></div>
+    <div class="demo-col"><button class="lp-sq is-empty"><svg class="lp-sq__bg lp-rock-gray" viewBox="0 0 64 66" preserveAspectRatio="none"><use href="#lp-sq"/></svg><span class="lp-sq__icon"><svg width="30" height="30" viewBox="0 0 24 24"><use href="#lp-ico-bottle"/></svg></span><span class="lp-sq__count">0</span><span class="lp-key">Q</span></button><div class="demo-cap"><b>TÜKENDİ</b><br>Class: is-empty</div></div>
+    <div class="demo-col"><button class="lp-sq"><svg class="lp-sq__bg lp-rock-gray" viewBox="0 0 64 66" preserveAspectRatio="none"><use href="#lp-sq"/></svg><span class="lp-sq__icon lp-sq__icon--fire"><svg width="30" height="30" viewBox="0 0 24 24"><use href="#lp-ico-fire"/></svg></span><span class="lp-key">G</span></button><div class="demo-cap"><b>ATEŞ</b><br>Turuncu ikon</div></div>
+    <div class="demo-col"><button class="lp-sq"><svg class="lp-sq__bg lp-rock-gray" viewBox="0 0 64 66" preserveAspectRatio="none"><use href="#lp-sq"/></svg><span class="lp-sq__icon lp-sq__icon--car"><svg width="30" height="30" viewBox="0 0 24 24"><use href="#lp-ico-car"/></svg></span><span class="lp-key">E</span></button><div class="demo-cap"><b>ARAÇ</b><br>Turkuaz ikon</div></div>
+  </div>
+</div>
+
+</div>
+</main>
+
+<script src="lp-ui.js"></script>
+<script>
+  /* ---- Tanıtım sayfası davranışları (oyuna taşınmaz) ---- */
+  (function () {
+    const UI = window.LastPulseUI;
+    const stage = document.getElementById('demo-stage');
+    const catalog = document.getElementById('demo-catalog');
+    const fit = () => {
+      const main = document.querySelector('.demo-main');
+      const s = Math.min(main.clientWidth / 1280, main.clientHeight / 800);
+      stage.style.transform = 'scale(' + s + ')';
+    };
+    window.addEventListener('resize', fit); fit();
+
+    let loadTimer = null;
+    const startLoading = () => {
+      let p = 0; clearInterval(loadTimer);
+      loadTimer = setInterval(() => { p += 0.45; if (p > 100) p = 0; UI.setLoading(p); }, 40);
+    };
+    document.querySelectorAll('[data-show]').forEach((b) => b.addEventListener('click', () => {
+      document.querySelectorAll('[data-show]').forEach((x) => x.classList.toggle('is-on', x === b));
+      const id = b.dataset.show;
+      catalog.classList.toggle('is-on', id === 'catalog');
+      clearInterval(loadTimer);
+      if (id === 'catalog') { UI.show(''); return; }
+      if (id === 'pause-overlay') UI.showOver('hud', 'pause-overlay'); else UI.show(id);
+      if (id === 'lp-loading') startLoading();
+    }));
+
+    document.getElementById('demo-bite').addEventListener('click', () => {
+      catalog.classList.remove('is-on');
+      UI.playBite(() => {
+        UI.show('start-overlay');
+        document.querySelectorAll('[data-show]').forEach((x) => x.classList.toggle('is-on', x.dataset.show === 'start-overlay'));
+      });
+    });
+
+    /* HUD simülasyonu */
+    const cds = { 'btn-taunt': [0, 6], 'btn-bottle': [0, 1.5], 'btn-firering': [0, 12], 'btn-pulse': [0, 5] };
+    let bottles = 5;
+    Object.keys(cds).forEach((id) => document.getElementById(id).addEventListener('click', () => {
+      if (cds[id][0] > 0) return;
+      if (id === 'btn-bottle') { if (bottles <= 0) return; bottles -= 1; UI.setCount('cnt-bottle', bottles); }
+      cds[id][0] = cds[id][1];
+    }));
+    setInterval(() => Object.keys(cds).forEach((id) => {
+      if (cds[id][0] <= 0 && !document.getElementById(id).dataset.cooling) return;
+      cds[id][0] = Math.max(0, cds[id][0] - 0.1);
+      UI.setCooldown(id, cds[id][0], cds[id][1]);
+    }), 100);
+    ['battery', 'scrap', 'medkit'].forEach((k) => document.getElementById('btn-item-' + k).addEventListener('click', () => {
+      const el = document.getElementById('cnt-' + k); const n = Math.max(0, Number(el.textContent) - 1); UI.setCount('cnt-' + k, n);
+    }));
+    let onFoot = true;
+    document.getElementById('btn-toggle-car').addEventListener('click', () => { onFoot = !onFoot; UI.setFootMode(onFoot); UI.showCarHint(onFoot); });
+    let danger = false;
+    document.getElementById('lp-pulse-panel').addEventListener('click', () => { danger = !danger; UI.setPulse(danger ? { bpm: 148, hp: 23, danger } : { bpm: 84, hp: 74, danger }); });
+    document.getElementById('btn-pause').addEventListener('click', () => document.querySelector('[data-show="pause-overlay"]').click());
+    document.getElementById('btn-resume').addEventListener('click', () => document.querySelector('[data-show="hud"]').click());
+    document.getElementById('lp-btn-main-menu').addEventListener('click', () => document.querySelector('[data-show="start-overlay"]').click());
+    document.getElementById('lp-btn-end-menu').addEventListener('click', () => document.querySelector('[data-show="start-overlay"]').click());
+    document.getElementById('btn-restart').addEventListener('click', () => document.querySelector('[data-show="lp-loading"]').click());
+    document.getElementById('btn-start').addEventListener('click', () => document.querySelector('[data-show="lp-loading"]').click());
+  })();
+</script>
+</body>
+</html>
